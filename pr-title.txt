@@ -1,0 +1,1 @@
+QIR export: QIR 1.0 Base Profile as LLVM text (`to_qir`, `qumo convert --to qir`, `qumo_convert` `to: "qir"`)
