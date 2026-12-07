@@ -1,0 +1,1 @@
+ir: write whole-number angles with a decimal point in OpenQASM output (fixes #115)
