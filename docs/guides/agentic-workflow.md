@@ -65,7 +65,7 @@ workflow starts as a session with a skill and becomes an agent once its steps st
 | Comparison benchmarks are refused | `agents/spec/guard_rules.json` allows nothing under `bench/neutral` | An agent cannot compare its result with Qiskit, TKET or Cirq |
 | No benchmark in CI | `.github/workflows/ci.yml` | A worse compiler can pass every check |
 | Checks are not required to merge | The "Protect main" rule asks for a pull request and for no passing check | A red pull request can be merged |
-| Part of the suite runs nowhere by itself | CI runs on pull requests only. The GPU fallback, slow RL, examples, plugin tests, Python agent tests and the Mojo suite on macOS are local | A regression there waits until somebody runs it |
+| Part of the suite does not run on pull requests | Since [issue 244](https://github.com/ANFAIA/QUMO/issues/244), `.github/workflows/macos-weekly.yml` runs the GPU fallback, slow RL, `make examples`, plugin tests, Python agent tests and the Mojo suite on macOS once a week | A regression there can wait a week, and one that shows only on Linux until somebody runs the target |
 | Tests without an owner | 57 of 102 Mojo test files match no entry in `agents/qumo_agents/modules.py`, among them `test_ir`, `test_net` and `test_arithmetic`. `core`, `device`, `net` and `noise` belong to no module | An agent working on a module misses tests that cover it |
 | Failed attempts are lost | `agents/reports/` is ignored by git | The same dead end is tried again |
 | Two rules disagree | The review skill sends features to `sota`; the lanes start from `main`, and `sota` has no commit that `main` lacks | Agents get contradictory instructions |

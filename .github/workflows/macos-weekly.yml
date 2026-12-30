@@ -1,0 +1,59 @@
+# Weekly run on macOS of what the pull-request checks (ci.yml) do not run there: one job for each make target
+# in the matrix. A failed job does not stop the others, and the run ends red. At most two jobs run at a time, so
+# that pull requests still find a macOS runner.
+#
+# To check a branch that has this file, start it by hand: gh workflow run macos-weekly.yml --ref <branch>
+# A job that ends without any step tested nothing. If its annotation says that no runner took it, re-run it once.
+# GitHub mails a failed scheduled run to the user who last changed the cron line.
+
+name: macOS weekly
+
+on:
+  schedule:
+    - cron: '23 8 * * 0'     # Sundays, 08:23 UTC
+  workflow_dispatch:
+
+# One run at a time. Of the runs that wait, GitHub keeps only the newest and cancels the others.
+concurrency: macos-weekly
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    name: make ${{ matrix.target }}
+    runs-on: macos-15
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - target: test                 # the Mojo tests except the GPU files, and the fast RL tests
+          - target: test-agents-mojo     # native Mojo agent harness, offline
+          - target: test-gpu-fallback    # GPU test files on the CPU
+          - target: test-rl-slow         # statistical and end-to-end RL tests
+          - target: gpu-check            # cross-compile the GPU kernels, no device needed
+          - target: examples             # fast tier; the Python examples that need qumo_py or Stim are skipped
+          - target: test-py              # Python package, examples runner, hardware plugins (fake servers only)
+            prepare: py py-hw
+          - target: test-agents          # Python agent layer, offline
+            prepare: setup-agents
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+      # test-agents-mojo fails without OpenSSL 3, and test skips a TLS case. QUMO looks for Homebrew's openssl@3,
+      # which GitHub's page of the macos-15 image does not list.
+      - run: test -e /opt/homebrew/opt/openssl@3 || brew install openssl@3
+      - run: make setup
+      - run: make cli ${{ matrix.prepare }}
+      - name: Python 3.12 venv with NumPy and pytest (for examples and test-py)
+        run: |
+          uv venv build/ci-venv --python 3.12
+          uv pip install --python build/ci-venv/bin/python numpy scipy pytest
+      # -k: a failure in the core RL tests does not skip the bridge RL tests
+      - run: make -k ${{ matrix.target }} PY=build/ci-venv/bin/python
