@@ -1,0 +1,1 @@
+fix(qec): count a Stim circuit's unrolled lines before building it
