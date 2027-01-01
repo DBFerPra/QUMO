@@ -11,7 +11,7 @@ A NaN or infinite gate angle was accepted and simulated. `qumo.sample` of `rx(fl
 
 `docs/reference/control-flow.md` already promises "Input values: a NaN or an infinity is QM-E482 on entry, on every surface", and `mps_evolve` already checked angles. This PR moves that check into the IR and calls it from the other entry points.
 
-One commit, b6cbf020, on `main` eee4a956 (Mojo 1.3.0 / MAX 26.8.0), 24 files (+653 / -37): 16 code files (14 Mojo, 2 Python), 4 docs files (`CHANGELOG.md`, `docs/reference/simulation.md`, `docs/guides/python.md`, `docs/guides/extending.md`), two new Mojo test files and two Python test files. No new error code: QM-E482 already covers "an input value is not finite" and QM-E414 "invalid or unsupported Kraus channel", so `docs/reference/errors.md` does not change.
+One commit, 044db5c3, on `main` a8b329a2 (version 0.8.5, Mojo 1.3.0 / MAX 26.8.0), 24 files (+653 / -37): 16 code files (14 Mojo, 2 Python), 4 docs files (`CHANGELOG.md`, `docs/reference/simulation.md`, `docs/guides/python.md`, `docs/guides/extending.md`), two new Mojo test files and two Python test files. No new error code: QM-E482 already covers "an input value is not finite" and QM-E414 "invalid or unsupported Kraus channel", so `docs/reference/errors.md` does not change.
 
 ## Reproduction
 
@@ -118,7 +118,15 @@ So the check costs about 1 µs on a circuit of about 450 instructions (layers of
 
 ## How it was checked
 
-On this commit, b6cbf020 on eee4a956, with Mojo 1.3.0 (421b1046) / MAX 26.8.0, Linux x86-64 and Python 3.12.3, on 2026-12-29:
+On this commit, 044db5c3 on a8b329a2, with Mojo 1.3.0 (421b1046) / MAX 26.8.0, Linux x86-64 and Python 3.12.3, on 2027-01-01:
+
+- **`make py`, `make cli`:** OK.
+- **The Python suite**, `PYTHONPATH=python $PY -m pytest -q python/tests`: 179 passed.
+- **Mojo tests**, 19 files, all OK: the 17 listed below, plus `test_defect_regressions` and `test_qasm2_export`, which #258 changed next to this PR's code.
+- **`make check-layering`:** OK. **`make check-docs`:** PASS (1467 links in 138 files, 0 broken). **CI's ruff step:** `All checks passed!`. **`git diff --check`:** clean.
+- **The bug is still on `main`:** with a8b329a2's simulator, `rx(float("nan"), 0)` followed by `measure_all()` still samples `{'1': 16}`.
+
+Before the rebase, on b6cbf020 on eee4a956, with the same toolchain, on 2026-12-29:
 
 - **`make py`, `make cli`:** OK.
 - **The Python suite**, `PYTHONPATH=python $PY -m pytest -q python/tests`, with `build/qumo` present: 179 passed, none skipped.
@@ -143,14 +151,16 @@ Run on the earlier commits only, with Mojo 1.2.0 on 2026-12-23, and not re-run o
 
 - **macOS.** Everything here ran on Linux x86-64. CI's `checks` job runs `make test-python` on macos-15 as well as ubuntu-latest, so the Python tests get their first macOS run there. The pull-request Mojo tests run on ubuntu-latest only, so `tests/test_non_finite.mojo` does not run on macOS in CI. The code uses `isfinite` and comparisons in Mojo and `math.isfinite` in Python.
 - **`tests/test_gpu_non_finite.mojo` in CI.** `make test` leaves out `tests/test_gpu*.mojo` (`Makefile:11`), and CI does not run `make test-gpu-fallback` (the header of `.github/workflows/ci.yml` lists it among the checks to run locally), so no CI job runs this file. It was run here by hand on the host emulator. No real GPU was available; on a device the same host-side line runs before any kernel.
-- **The rest of `make test` on eee4a956.** 15 of its 100 files (99 on `main` and the new one) were run here, plus 2 of the 4 GPU files. The pull-request CI runs all the Mojo shards, on ubuntu-latest.
+- **The rest of `make test` on a8b329a2.** 17 of its 101 files (100 on `main` and the new one) were run here, plus 2 of the 4 GPU files. The pull-request CI runs all the Mojo shards, on ubuntu-latest.
 - **`make test-py` and `make examples`.** `make test-py` needs `make py-hw` and the vendor SDKs, which are not set up here. No file under `examples/`, `cli/` or `plugins/` changes.
-- **The timings** of "Cost", on eee4a956.
+- **The timings** of "Cost", on eee4a956 or a8b329a2.
 
 ## Rebase and merges
 
+- **Rebased onto `main` a8b329a2** (2027-01-01, version 0.8.5), which adds #242, #249 to #255 and #258. One conflict, in `qumo/ir/circuit.mojo`: #258 adds `_check_tables` where this PR adds `check_finite_angles`, and both are kept unchanged. The CHANGELOG bullet stays where it was, after the IonQ bullet in the older "Fixed" list under "Unreleased".
+- **Merges**, checked with `git merge-tree --write-tree` on 2027-01-01: each pair of this branch and the sibling branches `fix/python-lone-surrogate` (6a2f181a), `fix/python-hint-62-clbits` (3af88f10), `feat/qir-ccz-three-calls` (3bc2e9c7) and `fix/stim-repeat-precount` (e914fda9) merges cleanly, and all five merge into a8b329a2 one after another without a conflict.
 - **Rebased onto `main` eee4a956** (2026-12-28, version 0.8.0), which has #197 (Mojo 1.3.0), #198, #206 to #211 and the docs move of #225, without conflicts. The docs changes now go to `docs/reference/simulation.md`, `docs/guides/python.md` and `docs/guides/extending.md`. The CHANGELOG bullet is the sixth under "Unreleased" / "Fixed", after the IonQ bullet, away from the first place, where the open #242 adds a bullet.
-- **Merges**, checked with `git merge-tree --write-tree` on 2026-12-29: no conflict with the open #236 and #242, nor with the sibling branches `fix/python-lone-surrogate` (6a2f181a), `fix/python-hint-62-clbits` (3af88f10) and `feat/qir-ccz-three-calls` (3bc2e9c7). Each pair of the four branches merges cleanly. The `u()` rollback here and the lone-surrogate branch's name checks in `_declare` work together: on the merge of the two branches, a lone surrogate, a NUL or a NaN in a later angle of `u()` leaves no name declared (Python side, checked on 2026-12-29).
+- **Earlier merges**, checked with `git merge-tree --write-tree` on 2026-12-29: no conflict with the open #236 and #242, nor with the sibling branches `fix/python-lone-surrogate` (6a2f181a), `fix/python-hint-62-clbits` (3af88f10) and `feat/qir-ccz-three-calls` (3bc2e9c7). Each pair of the four branches merges cleanly. The `u()` rollback here and the lone-surrogate branch's name checks in `_declare` work together: on the merge of the two branches, a lone surrogate, a NUL or a NaN in a later angle of `u()` leaves no name declared (Python side, checked on 2026-12-29).
 
 ## Out of scope (follow-ups)
 
